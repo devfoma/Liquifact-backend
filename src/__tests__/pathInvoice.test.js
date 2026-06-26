@@ -1,9 +1,28 @@
 
 'use strict';
 
-const request = require('supertest');
+const supertest = require('supertest');
 const app = require('../index');
 const { resetStore } = app;
+
+const jwt = require('jsonwebtoken');
+
+const secret = process.env.JWT_SECRET || 'test-secret';
+const token = jwt.sign({ id: 1, role: 'user', tenantId: 'test-tenant' }, secret);
+
+function request(appInstance) {
+  const req = supertest(appInstance);
+  const wrap = (method) => {
+    const original = req[method];
+    req[method] = (url) => original.call(req, url).set('Authorization', `Bearer ${token}`);
+  };
+  wrap('get');
+  wrap('post');
+  wrap('patch');
+  wrap('delete');
+  wrap('put');
+  return req;
+}
 
 /**
  * Creates an invoice and returns the full response body data object.
@@ -12,7 +31,14 @@ const { resetStore } = app;
  * @returns {Promise<object>} Created invoice data.
  */
 async function createInvoice(overrides = {}) {
-  const body = { amount: 1000, customer: 'Acme Corp', ...overrides };
+  const body = {
+    amount: 1000,
+    customer: 'Acme Corp',
+    seller: 'Seller Corp',
+    currency: 'USD',
+    dueDate: '2026-12-31',
+    ...overrides
+  };
   const res = await request(app).post('/api/invoices').send(body);
   return res.body.data;
 }
@@ -218,7 +244,8 @@ describe('PATCH /api/invoices/:id — Controlled Field Updates', () => {
     it('returns 404 for a non-existent invoice id', async () => {
       const res = await patchInvoice('inv_nonexistent_000', { notes: 'ghost' });
       expect(res.status).toBe(404);
-      expect(res.body.error).toMatch(/not found/i);
+      const errorMsg = typeof res.body.error === 'object' ? res.body.error.message : res.body.error;
+      expect(errorMsg).toMatch(/not found/i);
     });
   });
 

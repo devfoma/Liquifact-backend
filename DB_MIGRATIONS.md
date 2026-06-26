@@ -24,8 +24,8 @@ Key components
 | `20240426000000_add_marketplace_fields_to_invoices.sql` | SQL | **node-pg-migrate** | Marketplace fields |
 | `20240426000000_create_audit_logs_table.sql` | SQL | **node-pg-migrate** | Audit log table |
 | `20250425000000_create_retention_system.sql` | SQL | **node-pg-migrate** | Retention system tables |
-| `202604260001_create_audit_log_events.sql` | SQL | **node-pg-migrate** | Audit log events |
-| `202604260002_enforce_audit_log_append_only.sql` | SQL | **node-pg-migrate** | Enforces append‑only audit log (trigger) |
+| `20260426000100_create_audit_log_events.sql` | SQL | **node-pg-migrate** | Audit log events |
+| `20260426000200_enforce_audit_log_append_only.sql` | SQL | **node-pg-migrate** | Enforces append‑only audit log (trigger) |
 | `20260427123000_create_escrow_event_index_tables.sql` | SQL | **node-pg-migrate** | Index tables for escrow events |
 | `20260429000000_create_reconciliation_runs.js` | JS | **node-pg-migrate** | Reconciliation run logic |
 | `20260601000000_create_idempotency_keys.sql` | SQL | **node-pg-migrate** | Idempotency keys table |

@@ -765,8 +765,8 @@ The backend now supports a database-backed append-only audit log for:
 
 Run SQL migrations in order:
 
-- `migrations/202604260001_create_audit_log_events.sql`
-- `migrations/202604260002_enforce_audit_log_append_only.sql`
+- `migrations/20260426000100_create_audit_log_events.sql`
+- `migrations/20260426000200_enforce_audit_log_append_only.sql`
 
 `audit_log_events` is enforced as append-only at the database layer via triggers that reject `UPDATE` and `DELETE`.
 

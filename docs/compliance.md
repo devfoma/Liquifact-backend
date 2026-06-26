@@ -725,7 +725,7 @@ Response:
 - Input validation rejects `invoiceId` values longer than 128 characters.
 - Pagination bounds are clamped server-side (max 500 per page).
 - All responses omit internal stack traces and infrastructure details.
-- The audit log store is append-only at the database layer (see `migrations/202604260002_enforce_audit_log_append_only.sql`).
+- The audit log store is append-only at the database layer (see `migrations/20260426000200_enforce_audit_log_append_only.sql`).
 
 ### Deployment Checklist
 

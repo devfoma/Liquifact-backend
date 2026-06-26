@@ -585,7 +585,24 @@ describe('createApp() integration', () => {
   beforeAll(() => {
     process.env.CORS_ALLOWED_ORIGINS = 'http://localhost:3000';
     process.env.NODE_ENV = 'test';
+    process.env.ESCROW_ADDR_BY_INVOICE = JSON.stringify({
+      mappings: [
+        {
+          invoiceId: 'inv_001',
+          escrowAddress: 'GABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890ABCDEFGHIJKLM',
+          environment: 'test',
+          isActive: true
+        }
+      ],
+      defaultEnvironment: 'test',
+      allowlistEnabled: true
+    });
     app = createApp();
+  });
+
+  afterAll(() => {
+    delete process.env.CORS_ALLOWED_ORIGINS;
+    delete process.env.ESCROW_ADDR_BY_INVOICE;
   });
 
   // ── Standard routes ────────────────────────────────────────────────────
@@ -612,8 +629,12 @@ describe('createApp() integration', () => {
   });
 
   it('POST /api/invoices small body → 201', async () => {
+    const jwt = require('jsonwebtoken');
+    const secret = process.env.JWT_SECRET || 'test-secret';
+    const token = jwt.sign({ id: 1, role: 'user', tenantId: 'test-tenant' }, secret);
     const res = await request(app)
       .post('/api/invoices')
+      .set('Authorization', `Bearer ${token}`)
       .set('Content-Type', 'application/json')
       .send(
         JSON.stringify({
@@ -625,14 +646,26 @@ describe('createApp() integration', () => {
         })
       );
     expect(res.status).toBe(201);
-    expect(res.body.data.id).toBe('placeholder');
+    expect(res.body.data).toHaveProperty('id');
+    expect(typeof res.body.data.id).toBe('string');
   });
 
   it('GET /api/escrow/:invoiceId → 200 with escrow data', async () => {
-    const res = await request(app).get('/api/escrow/inv_001');
-    expect(res.status).toBe(200);
-    expect(res.body.data.invoiceId).toBe('inv_001');
-    expect(res.body.data.status).toBe('not_found');
+    const jwt = require('jsonwebtoken');
+    const secret = process.env.JWT_SECRET || 'test-secret';
+    const token = jwt.sign({ id: 1, role: 'user', tenantId: 'test-tenant' }, secret);
+    const originalEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'test';
+    try {
+      const res = await request(app)
+        .get('/api/escrow/inv_test_001')
+        .set('Authorization', `Bearer ${token}`);
+      expect(res.status).toBe(200);
+      expect(res.body.data.invoiceId).toBe('inv_test_001');
+      expect(res.body.data.status).toBe('not_found');
+    } finally {
+      process.env.NODE_ENV = originalEnv;
+    }
   });
 
   it('GET /error → 500 with generic message', async () => {

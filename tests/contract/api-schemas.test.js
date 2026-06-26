@@ -4,13 +4,17 @@
  */
 
 const request = require('supertest');
+const jwt = require('jsonwebtoken');
 const { createApp } = require('../../src/app');
 
 describe('API Contract Tests - Response Schemas', () => {
   let app;
+  let validToken;
 
   beforeAll(() => {
     app = createApp();
+    const secret = process.env.JWT_SECRET || 'test-secret';
+    validToken = jwt.sign({ id: 1, role: 'user', tenantId: 'test-tenant' }, secret);
   });
 
   it('should match the GET /health response schema', async () => {
@@ -36,7 +40,7 @@ describe('API Contract Tests - Response Schemas', () => {
   });
 
   it('should match the POST /api/invoices response schema', async () => {
-    const res = await request(app).post('/api/invoices').set('Authorization', 'Bearer token').send({ amount: 1000, buyer: 'Acme', seller: 'Seller', dueDate: '2025-12-31', currency: 'USD', invoiceNumber: '123' });
+    const res = await request(app).post('/api/invoices').set('Authorization', `Bearer ${validToken}`).send({ amount: 1000, buyer: 'Acme', seller: 'Seller', dueDate: '2025-12-31', currency: 'USD', invoiceNumber: '123' });
     expect(res.status).toBe(201);
     expect(res.body).toEqual(
       expect.objectContaining({

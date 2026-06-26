@@ -12,7 +12,12 @@
 
 require('dotenv').config();
 
-const app = require('./app');
+const appModule = require('./app');
+
+// Capture helpers from app.js immediately, before any property gets overwritten
+// by this file's own module.exports assignments.
+const _forceInvoiceStatus = appModule.forceInvoiceStatus;
+const _resetInvoiceStore = appModule.resetInvoiceStore;
 
 /**
  * Starts the HTTP server on the configured port.
@@ -21,35 +26,43 @@ const app = require('./app');
  */
 function startServer() {
   const port = process.env.PORT || 3001;
-  return app.listen(port);
+  return appModule.listen(port);
 }
 
 /**
- * Resets in-memory state (no-op in the shim; preserved for legacy callers).
+ * Resets in-memory state for test isolation.
+ * Delegates to the in-memory invoice store reset on app.js.
  *
  * @returns {void}
  */
 function resetStore() {
-  // intentional no-op
+  if (typeof _resetInvoiceStore === 'function') {
+    _resetInvoiceStore();
+  }
 }
 
-const originalCreateApp = app.createApp;
+/**
+ * Forces the status of an in-memory invoice.  Proxy to app.js helper.
+ *
+ * @param {string} id     - The invoice id to update.
+ * @param {string} status - The status to force-set.
+ * @returns {void}
+ */
+function forceInvoiceStatus(id, status) {
+  if (typeof _forceInvoiceStatus === 'function') {
+    _forceInvoiceStatus(id, status);
+  }
+}
+
+const originalCreateApp = appModule.createApp;
 
 /**
  * Returns the underlying Express app factory.
  *
  * @returns {import('express').Express} Configured Express app.
  */
-function createApp(...args) {
-  if (typeof originalCreateApp !== 'function') {
-    return app;
-  }
-  const raw = originalCreateApp(...args);
-  if (raw === app) {
-    return app;
-  }
-  const { createStandardizedApp } = require('./app');
-  return createStandardizedApp(raw);
+function createApp() {
+  return typeof originalCreateApp === 'function' ? originalCreateApp() : appModule;
 }
 
 
@@ -57,7 +70,8 @@ if (process.env.NODE_ENV !== 'test' && require.main === module) {
   startServer();
 }
 
-module.exports = app;
+module.exports = appModule;
 module.exports.createApp = createApp;
 module.exports.startServer = startServer;
 module.exports.resetStore = resetStore;
+module.exports.forceInvoiceStatus = forceInvoiceStatus;

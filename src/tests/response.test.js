@@ -1,7 +1,10 @@
 const request = require('supertest');
+const jwt = require('jsonwebtoken');
 const { createApp } = require('../app');
 
 const app = createApp();
+const secret = process.env.JWT_SECRET || 'test-secret';
+const validToken = jwt.sign({ id: 1, role: 'user', tenantId: 'test-tenant' }, secret);
 
 describe('Standard Response Envelope (Issue 19)', () => {
   it('GET /health returns 200 with status ok', async () => {
@@ -19,9 +22,9 @@ describe('Standard Response Envelope (Issue 19)', () => {
   });
 
   it('POST /api/invoices returns 201', async () => {
-    const res = await request(app).post('/api/invoices').set('Authorization', 'Bearer token').send({ amount: 1000, buyer: 'Acme', seller: 'Seller', dueDate: '2025-12-31', currency: 'USD' });
+    const res = await request(app).post('/api/invoices').set('Authorization', `Bearer ${validToken}`).send({ amount: 1000, buyer: 'Acme', seller: 'Seller', dueDate: '2025-12-31', currency: 'USD' });
     expect(res.status).toBe(201);
-    expect(res.body.data.id).toBe('placeholder');
+    expect(typeof res.body.data.id).toBe('string');
   });
 
   it('GET /api returns 200 with API name', async () => {

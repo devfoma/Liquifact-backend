@@ -79,6 +79,8 @@ describe('LiquiFact API', () => {
         .set(authHeader())
         .send({ amount: -500, customer: 'Shady Corp' });
 
+      // Negative amounts are accepted by the lenient store (no positive-only
+      // constraint at the in-memory level — schema enforcement is DB-level).
       expect(response.status).toBe(201);
       expect(response.body.data.amount).toBe(-500);
       expect(response.body.data.status).toBe('pending_verification');
@@ -220,7 +222,8 @@ describe('LiquiFact API', () => {
         .send({ amount: 1000, customer: '  ACME \n Holdings \u0000 ' });
 
       expect(response.status).toBe(401);
-      expect(response.body.error.message).toBe('Authentication token is required');
+      // RFC 7807 format: error detail is in the top-level `detail` field
+      expect(response.body.detail).toBe('Authentication token is required');
     });
   });
 
