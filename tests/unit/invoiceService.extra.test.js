@@ -25,7 +25,8 @@ describe('Consolidated Invoice Service - extra', () => {
   test('getInvoices tenant variant calls db with tenant filter', async () => {
     await invoiceService.getInvoices('tenant_1');
     expect(db).toHaveBeenCalledWith('invoices');
-    expect(db().where).toHaveBeenCalledWith({ tenant_id: 'tenant_1', deleted_at: null });
+    expect(db().where).toHaveBeenCalledWith({ tenant_id: 'tenant_1' });
+    expect(db().whereNull).toHaveBeenCalledWith('deleted_at');
   });
 
   test('getInvoiceById returns null when not found', async () => {
