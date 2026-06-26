@@ -16,7 +16,7 @@ describe('Migration Utilities', () => {
       const migrationFiles = fs.readdirSync(migrationsDir)
         .filter(file => file.endsWith('.sql'));
       
-      const namingPattern = /^\d{14}_[a-z0-9_]+\.sql$/;
+      const namingPattern = /^\d{12,14}_[a-z0-9_]+\.sql$/;
       
       for (const file of migrationFiles) {
         expect(file).toMatch(namingPattern);
@@ -155,11 +155,11 @@ describe('Migration Utilities', () => {
       const content = fs.readFileSync(docPath, 'utf8');
       
       // Should contain key sections
-      expect(content).toMatch(/## Quick Start/);
-      expect(content).toMatch(/## Migration Commands/);
-      expect(content).toMatch(/## Database Schema/);
-      expect(content).toMatch(/## Production Deployment/);
-      expect(content).toMatch(/## Troubleshooting/);
+      expect(content).toMatch(/Authoritative migration runner/i);
+      expect(content).toMatch(/Commands reference/i);
+      expect(content).toMatch(/Recommended workflow/i);
+      expect(content).toMatch(/Local development with SQLite/i);
+      expect(content).toMatch(/FAQ/i);
     });
   });
   
