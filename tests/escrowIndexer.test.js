@@ -105,7 +105,7 @@ describe('escrow indexer event parsing and cursor advancement', () => {
         contract_id: 'ContractAddr-Here',
       };
 
-      const reverseLookup = () => 'ContractAddr-Here'; // not regex-valid for invoice id
+      const reverseLookup = () => 'ContractAddr-Here.invalid'; // not regex-valid for invoice id
       expect(deriveInvoiceId(record, reverseLookup)).toBeNull();
 
       const reverseLookupValid = () => 'INV-REVERSED_1';
@@ -400,9 +400,10 @@ describe('escrow indexer event parsing and cursor advancement', () => {
     });
 
     test('metrics emission failure increments cycle failures', async () => {
-      // This simulates a metric emission problem by forcing summary.processed
-      // to become invalid. Since runCycle obtains summary from runEscrowIndexerCycle,
-      // we simulate by throwing inside options.log.error emission path.
+      const incSpy = jest.spyOn(escrowIndexerEventsProcessedTotal, 'inc').mockImplementationOnce(() => {
+        throw new Error('metrics emit failed');
+      });
+
       const indexer = createEscrowIndexer({
         store: {
           loadCursor: jest.fn().mockResolvedValue('cursor-1'),
@@ -420,11 +421,7 @@ describe('escrow indexer event parsing and cursor advancement', () => {
         log: {
           info: jest.fn(),
           warn: jest.fn(),
-          error: jest.fn().mockImplementation(() => {
-            // If called for invalid metric data, it is a no-op. We want to throw
-            // when trying to emit metrics to hit the metricsError catch.
-            throw new Error('metrics emit failed');
-          }),
+          error: jest.fn(),
         },
       });
 
@@ -433,6 +430,8 @@ describe('escrow indexer event parsing and cursor advancement', () => {
       // emission errors should increment cycleFailuresTotal.
       expect(summary).not.toBeNull();
       expect(escrowIndexerCycleFailuresTotal.get().values[0].value).toBe(1);
+
+      incSpy.mockRestore();
     });
   });
 
