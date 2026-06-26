@@ -80,7 +80,9 @@ function handleCorsError(err, req, res, next) {
 function handleInternalError(err, req, res, _next) {
   const isDevelopment = process.env.NODE_ENV === 'development';
 
-  res.setHeader('Content-Type', 'application/problem+json');
+  if (typeof res.setHeader === 'function') {
+    res.setHeader('Content-Type', 'application/problem+json');
+  }
 
   if (err && (err.type === 'entity.parse.failed' || err.status === 400)) {
     res.status(400).json({ error: 'Bad Request' });
