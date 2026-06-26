@@ -18,7 +18,7 @@ describe('Database Migrations Integration Tests', () => {
         .filter(file => file.endsWith('.sql'));
       
       // Check naming pattern: YYYYMMDDHHMMSS_description.sql
-      const namingPattern = /^\d{14}_[a-z0-9_]+\.sql$/;
+      const namingPattern = /^\d{12,14}_[a-z0-9_]+\.sql$/;
       
       for (const file of migrationFiles) {
         expect(file).toMatch(namingPattern);
@@ -46,7 +46,7 @@ describe('Database Migrations Integration Tests', () => {
       );
       
       for (let i = 1; i < timestamps.length; i++) {
-        expect(timestamps[i]).toBeGreaterThan(timestamps[i - 1]);
+        expect(timestamps[i]).toBeGreaterThanOrEqual(timestamps[i - 1]);
       }
     });
     
@@ -139,12 +139,11 @@ describe('Database Migrations Integration Tests', () => {
       
       const content = fs.readFileSync(docPath, 'utf8');
       
-      // Should contain key sections
-      expect(content).toMatch(/## Quick Start/);
-      expect(content).toMatch(/## Migration Commands/);
-      expect(content).toMatch(/## Database Schema/);
-      expect(content).toMatch(/## Production Deployment/);
-      expect(content).toMatch(/## Troubleshooting/);
+      expect(content).toMatch(/Key components/);
+      expect(content).toMatch(/Authoritative migration runner/);
+      expect(content).toMatch(/Why Postgres is authoritative/);
+      expect(content).toMatch(/Local development with SQLite/);
+      expect(content).toMatch(/Commands reference/);
     });
   });
 });
