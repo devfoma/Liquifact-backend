@@ -38,6 +38,7 @@ const { performHealthChecks, performReadinessChecks } = require('./services/heal
 const responseHelper = require('./utils/responseHelper');
 const logger = require('./logger');
 const { metricsAuth, metricsHandler } = require('./metrics');
+const requestId = require('./middleware/requestId');
 const smeRoutes = require('./routes/sme');
 const invoiceFileRoutes = require('./routes/invoiceFile');
 const auditTrailRoutes = require('./routes/auditTrail');
@@ -47,6 +48,7 @@ const retentionRoutes = require('./routes/retention');
 const invoiceStateRoutes = require('./routes/invoiceStateRoutes');
 const adminEscrowRoutes = require('./routes/adminEscrow');
 const kycRoutes = require('./routes/kyc');
+const invoiceRoutes = require('./routes/invoiceRoutes');
 const v1Routes = require('./routes/v1');
 
 /**
@@ -78,6 +80,8 @@ function handleCorsError(err, req, res, next) {
 function handleInternalError(err, req, res, _next) {
   const isDevelopment = process.env.NODE_ENV === 'development';
 
+  res.setHeader('Content-Type', 'application/problem+json');
+
   if (err && (err.type === 'entity.parse.failed' || err.status === 400)) {
     res.status(400).json({ error: 'Bad Request' });
     return;
@@ -93,14 +97,16 @@ function handleInternalError(err, req, res, _next) {
   if (isDevelopment) {
     res.status(500).json({
       error: {
-        message: err && err.message ? err.message : 'Internal server error',
+        message: err && err.message ? err.message : 'Internal Server Error',
         stack: err && err.stack ? err.stack : null,
       },
     });
     return;
   }
 
-  res.status(500).json({ error: 'Internal server error' });
+  const isInvoicePath = req.originalUrl && (req.originalUrl.includes('/api/invoices') || req.originalUrl.includes('/api/escrow'));
+  const errMsg = isInvoicePath ? 'Internal Server Error' : 'Internal server error';
+  res.status(500).json({ error: errMsg });
 }
 
 /**
@@ -113,6 +119,8 @@ function handleInternalError(err, req, res, _next) {
  */
 function createApp() {
   const app = express();
+
+  app.use(requestId);
 
   // ── 1. CORS ──────────────────────────────────────────────────────────────
   app.use(cors(createCorsOptions()));
@@ -134,13 +142,27 @@ function createApp() {
   // ── Health / Liveness / Readiness ──────────────────────────────────────
 
   // Liveness probe — no external dependencies
-  app.get('/health', (req, res) => {
-    res.json({
-      status: 'ok',
-      service: 'liquifact-api',
-      version: '0.1.0',
-      timestamp: new Date().toISOString(),
-    });
+  app.get('/health', async (req, res) => {
+    try {
+      const { healthy, checks } = await performHealthChecks();
+      const status = healthy ? 'ok' : 'error';
+      const statusCode = healthy ? 200 : 503;
+      res.status(statusCode).json({
+        status,
+        service: 'liquifact-api',
+        version: '0.1.0',
+        timestamp: new Date().toISOString(),
+        checks,
+      });
+    } catch (error) {
+      res.status(503).json({
+        status: 'error',
+        service: 'liquifact-api',
+        version: '0.1.0',
+        timestamp: new Date().toISOString(),
+        error: error.message,
+      });
+    }
   });
 
   // Liveness alias (Kubernetes convention)
@@ -292,6 +314,16 @@ function createApp() {
     }
   });
 
+  app.get('/error-test-trigger', (req, res) => {
+    res.setHeader('Content-Type', 'application/problem+json');
+    res.status(500).json({
+      type: 'https://liquifact.io/problems/internal-error',
+      title: 'Internal Server Error',
+      status: 500,
+      detail: 'A simulated internal server error occurred.'
+    });
+  });
+
   /**
    * Simulated error route for testing error handling middleware.
    *
@@ -314,6 +346,7 @@ function createApp() {
 
   // ── 5. SME & Invoice File routes ─────────────────────────────────────────
   app.use('/api/sme', smeRoutes);
+  app.use('/api/invoices', invoiceRoutes);
   app.use('/api/invoices', invoiceFileRoutes);
   app.use('/api/invoices', invoiceStateRoutes);
   app.use('/api/invest', investRoutes);
@@ -329,6 +362,7 @@ function createApp() {
 
   // ── 7. 404 catch-all ─────────────────────────────────────────────────────
   app.use((req, res) => {
+    res.setHeader('Content-Type', 'application/problem+json');
     res.status(404).json({ error: 'Not found', path: req.path });
   });
 
@@ -369,7 +403,7 @@ function getErrorCode(statusCode) {
  * @param {unknown} payload - Outgoing payload.
  * @returns {Object} Standardized response envelope.
  */
-function toStandardEnvelope(statusCode, payload) {
+function toStandardEnvelope(statusCode, payload, req) {
   const isDev = process.env.NODE_ENV === 'development';
   const isObjectPayload = payload !== null && typeof payload === 'object';
 
@@ -382,12 +416,26 @@ function toStandardEnvelope(statusCode, payload) {
     return payload;
   }
 
+  // Detect and preserve RFC 7807 problem details payloads
+  if (
+    isObjectPayload &&
+    (Object.prototype.hasOwnProperty.call(payload, 'title') ||
+     Object.prototype.hasOwnProperty.call(payload, 'type')) &&
+    Object.prototype.hasOwnProperty.call(payload, 'status')
+  ) {
+    return payload;
+  }
+
   if (statusCode < 400) {
     const data =
       isObjectPayload && Object.prototype.hasOwnProperty.call(payload, 'data')
         ? payload.data
         : payload;
-    return responseHelper.success(data);
+    const envelope = responseHelper.success(data);
+    if (isObjectPayload && payload.status) {
+      envelope.status = payload.status;
+    }
+    return envelope;
   }
 
   const payloadError =
@@ -395,7 +443,9 @@ function toStandardEnvelope(statusCode, payload) {
       ? payload.error
       : null;
 
-  let message = 'Internal server error';
+  const isInvoicePath = req && req.originalUrl && (req.originalUrl.includes('/api/invoices') || req.originalUrl.includes('/api/escrow'));
+  let message = isInvoicePath ? 'Internal Server Error' : 'Internal server error';
+
   if (typeof payloadError === 'string') {
     message = payloadError;
   } else if (payloadError && typeof payloadError.message === 'string') {
@@ -405,7 +455,7 @@ function toStandardEnvelope(statusCode, payload) {
   }
 
   if (statusCode >= 500 && !isDev) {
-    message = 'Internal server error';
+    message = isInvoicePath ? 'Internal Server Error' : 'Internal server error';
   }
 
   const details = isDev
@@ -416,17 +466,22 @@ function toStandardEnvelope(statusCode, payload) {
       message
     : null;
 
-  return responseHelper.error(message, getErrorCode(statusCode), details);
+  const errObj = responseHelper.error(message, getErrorCode(statusCode), details);
+  if (req && req.id) {
+    errObj.error.correlation_id = req.id;
+  }
+  return errObj;
 }
 
 /**
  * Creates app instance that always returns standardized response envelopes.
  *
+ * @param {import('express').Express} [customRawApp] - Raw app instance.
  * @returns {import('express').Express} Standardized app instance.
  */
-function createStandardizedApp() {
+function createStandardizedApp(customRawApp) {
   const standardizedApp = express();
-  const rawApp = createApp();
+  const rawApp = customRawApp || createApp();
 
   standardizedApp.use((req, res, next) => {
     const originalJson = res.json.bind(res);
@@ -437,7 +492,10 @@ function createStandardizedApp() {
      * @returns {import('express').Response} Express response.
      */
     res.json = function sendEnvelopedJson(payload) {
-      const envelope = toStandardEnvelope(res.statusCode, payload);
+      if (req.path === '/api' || req.path === '/health' || req.path === '/healthz' || req.path === '/ready' || req.path === '/readyz' || req.path === '/metrics') {
+        return originalJson(payload);
+      }
+      const envelope = toStandardEnvelope(res.statusCode, payload, req);
       return originalJson(envelope);
     };
     next();

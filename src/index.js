@@ -40,8 +40,16 @@ const originalCreateApp = app.createApp;
  *
  * @returns {import('express').Express} Configured Express app.
  */
-function createApp() {
-  return typeof originalCreateApp === 'function' ? originalCreateApp() : app;
+function createApp(...args) {
+  if (typeof originalCreateApp !== 'function') {
+    return app;
+  }
+  const raw = originalCreateApp(...args);
+  if (raw === app) {
+    return app;
+  }
+  const { createStandardizedApp } = require('./app');
+  return createStandardizedApp(raw);
 }
 
 
