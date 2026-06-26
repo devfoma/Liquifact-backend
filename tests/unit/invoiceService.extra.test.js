@@ -5,6 +5,9 @@ jest.mock('../../src/db/knex', () => {
   const mockDb = jest.fn(() => mockDb);
   mockDb.select = jest.fn().mockReturnThis();
   mockDb.where = jest.fn().mockReturnThis();
+  mockDb.whereNull = jest.fn().mockReturnThis();
+  mockDb.whereNotNull = jest.fn().mockReturnThis();
+  mockDb.whereIn = jest.fn().mockReturnThis();
   mockDb.orderBy = jest.fn().mockReturnThis();
   mockDb.insert = jest.fn().mockReturnThis();
   mockDb.update = jest.fn().mockReturnThis();
