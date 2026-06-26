@@ -13,6 +13,14 @@ const { checkIndexerStaleness } = require('../../src/services/health');
 const cfg = require('../../src/config');
 const { createEscrowIndexer } = require('../../src/jobs/escrowIndexer');
 
+const getMetricValue = (metric) => {
+  const data = metric.get();
+  if (data && data.values && data.values[0]) {
+    return data.values[0].value;
+  }
+  return typeof data === 'number' ? data : 0;
+};
+
 describe('escrowIndexer metrics and health', () => {
   let app;
   let originalEnv;
@@ -87,11 +95,11 @@ describe('escrowIndexer metrics and health', () => {
       });
 
       // Reset metric to baseline
-      const baselineProcessed = escrowIndexerEventsProcessedTotal.get();
+      const baselineProcessed = getMetricValue(escrowIndexerEventsProcessedTotal);
 
       await indexer.runCycle();
 
-      const newProcessed = escrowIndexerEventsProcessedTotal.get();
+      const newProcessed = getMetricValue(escrowIndexerEventsProcessedTotal);
       expect(newProcessed).toBe(baselineProcessed + 2);
     });
 
@@ -130,11 +138,11 @@ describe('escrowIndexer metrics and health', () => {
         log: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
       });
 
-      const baselineSkipped = escrowIndexerEventsSkippedTotal.get();
+      const baselineSkipped = getMetricValue(escrowIndexerEventsSkippedTotal);
 
       await indexer.runCycle();
 
-      const newSkipped = escrowIndexerEventsSkippedTotal.get();
+      const newSkipped = getMetricValue(escrowIndexerEventsSkippedTotal);
       expect(newSkipped).toBe(baselineSkipped + 1);
     });
 
@@ -178,7 +186,7 @@ describe('escrowIndexer metrics and health', () => {
 
       await indexer.runCycle();
 
-      const gaugeValue = escrowIndexerLastCursorAdvanceTimestampSeconds.get();
+      const gaugeValue = getMetricValue(escrowIndexerLastCursorAdvanceTimestampSeconds);
       // Allow 1-second tolerance due to timing
       expect(Math.abs(gaugeValue - expectedTimestamp)).toBeLessThanOrEqual(1);
     });
@@ -212,7 +220,7 @@ describe('escrowIndexer metrics and health', () => {
 
       await indexer.runCycle();
 
-      const gaugeValue = escrowIndexerLastCursorAdvanceTimestampSeconds.get();
+      const gaugeValue = getMetricValue(escrowIndexerLastCursorAdvanceTimestampSeconds);
       expect(gaugeValue).toBe(baselineTimestamp); // Unchanged
     });
 
@@ -235,11 +243,11 @@ describe('escrowIndexer metrics and health', () => {
         log: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
       });
 
-      const baselineFailures = escrowIndexerCycleFailuresTotal.get();
+      const baselineFailures = getMetricValue(escrowIndexerCycleFailuresTotal);
 
       await indexer.runCycle();
 
-      const newFailures = escrowIndexerCycleFailuresTotal.get();
+      const newFailures = getMetricValue(escrowIndexerCycleFailuresTotal);
       expect(newFailures).toBe(baselineFailures + 1);
       expect(mockFetchEscrowEvents).not.toHaveBeenCalled();
     });
@@ -268,7 +276,7 @@ describe('escrowIndexer metrics and health', () => {
                 eventId: `e${i}`,
                 invoiceId: 'inv_1',
                 eventType: 'created',
-                ledgerSequence: i,
+                ledgerSequence: i + 1,
                 pagingToken: `${i}`,
                 contractId: 'C1',
                 txHash: null,
@@ -308,20 +316,20 @@ describe('escrowIndexer metrics and health', () => {
         log: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
       });
 
-      const baselineProcessed = escrowIndexerEventsProcessedTotal.get();
-      const baselineSkipped = escrowIndexerEventsSkippedTotal.get();
+      const baselineProcessed = getMetricValue(escrowIndexerEventsProcessedTotal);
+      const baselineSkipped = getMetricValue(escrowIndexerEventsSkippedTotal);
 
       await indexer.runCycle(); // Cycle 1
-      const afterCycle1Processed = escrowIndexerEventsProcessedTotal.get();
-      const afterCycle1Skipped = escrowIndexerEventsSkippedTotal.get();
+      const afterCycle1Processed = getMetricValue(escrowIndexerEventsProcessedTotal);
+      const afterCycle1Skipped = getMetricValue(escrowIndexerEventsSkippedTotal);
 
       await indexer.runCycle(); // Cycle 2
-      const afterCycle2Processed = escrowIndexerEventsProcessedTotal.get();
-      const afterCycle2Skipped = escrowIndexerEventsSkippedTotal.get();
+      const afterCycle2Processed = getMetricValue(escrowIndexerEventsProcessedTotal);
+      const afterCycle2Skipped = getMetricValue(escrowIndexerEventsSkippedTotal);
 
       await indexer.runCycle(); // Cycle 3
-      const afterCycle3Processed = escrowIndexerEventsProcessedTotal.get();
-      const afterCycle3Skipped = escrowIndexerEventsSkippedTotal.get();
+      const afterCycle3Processed = getMetricValue(escrowIndexerEventsProcessedTotal);
+      const afterCycle3Skipped = getMetricValue(escrowIndexerEventsSkippedTotal);
 
       // Verify accumulation
       expect(afterCycle1Processed).toBe(baselineProcessed + 5);
@@ -503,15 +511,21 @@ describe('escrowIndexer metrics and health', () => {
         fetchEscrowEvents: mockFetchEscrowEvents,
         transactionRunner: mockTransactionRunner,
         log: mockLog,
+        runEscrowIndexerCycle: jest.fn().mockResolvedValue({
+          processed: -1,
+          skipped: 0,
+          cursorBefore: 'cursor-1',
+          cursorAfter: 'cursor-1',
+        }),
       });
 
-      const baselineProcessed = escrowIndexerEventsProcessedTotal.get();
-      const baselineFailures = escrowIndexerCycleFailuresTotal.get();
+      const baselineProcessed = getMetricValue(escrowIndexerEventsProcessedTotal);
+      const baselineFailures = getMetricValue(escrowIndexerCycleFailuresTotal);
 
       await indexer.runCycle();
 
-      const newProcessed = escrowIndexerEventsProcessedTotal.get();
-      const newFailures = escrowIndexerCycleFailuresTotal.get();
+      const newProcessed = getMetricValue(escrowIndexerEventsProcessedTotal);
+      const newFailures = getMetricValue(escrowIndexerCycleFailuresTotal);
 
       // Processed should not have decreased or changed
       expect(newProcessed).toBeLessThanOrEqual(baselineProcessed);

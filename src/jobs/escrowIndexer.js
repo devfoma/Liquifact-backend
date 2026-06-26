@@ -2,6 +2,7 @@
 
 const db = require('../db/knex');
 const logger = require('../logger');
+const { resolveInvoiceByAddress } = require('../config/escrowMap');
 const {
   escrowIndexerEventsProcessedTotal,
   escrowIndexerEventsSkippedTotal,
@@ -390,7 +391,7 @@ function createEscrowIndexer(options = {}) {
     }
     running = true;
     try {
-      const summary = await runEscrowIndexerCycle({
+      const summary = await (options.runEscrowIndexerCycle || runEscrowIndexerCycle)({
         store,
         fetchEscrowEvents,
         transactionRunner,

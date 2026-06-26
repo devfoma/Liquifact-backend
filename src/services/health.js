@@ -154,10 +154,13 @@ async function checkIndexerStaleness() {
     }
 
     // Get the last advance timestamp from gauge
-    const lastAdvanceTimestamp = escrowIndexerLastCursorAdvanceTimestampSeconds.get();
+    const lastAdvanceData = escrowIndexerLastCursorAdvanceTimestampSeconds.get();
+    const lastAdvanceTimestamp = (lastAdvanceData && lastAdvanceData.values && lastAdvanceData.values[0])
+      ? lastAdvanceData.values[0].value
+      : (typeof lastAdvanceData === 'number' ? lastAdvanceData : 0);
 
     // If gauge has never been set, treat as healthy (no false positive on startup)
-    if (lastAdvanceTimestamp === undefined || lastAdvanceTimestamp === 0) {
+    if (lastAdvanceTimestamp === undefined || lastAdvanceTimestamp === null || lastAdvanceTimestamp === 0) {
       return { status: 'healthy', lastAdvanceTimestamp: 0, threshold: config.ESCROW_INDEXER_STALE_THRESHOLD_SECONDS };
     }
 
